@@ -1,0 +1,341 @@
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local player = Players.LocalPlayer
+local character = player.Character or player.CharacterAdded:Wait()
+local rootPart = character:WaitForChild("HumanoidRootPart")
+local humanoid = character:WaitForChild("Humanoid")
+
+local flying = false
+local noclip = false
+local invisible = false
+local espEnabled = true
+local ghost = false
+local speed = 50
+
+local flyConnection, noclipConnection
+
+-- GUI
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.ResetOnSpawn = false
+ScreenGui.Parent = player:WaitForChild("PlayerGui")
+
+local Frame = Instance.new("Frame")
+Frame.Size = UDim2.new(0, 220, 0, 620)
+Frame.Position = UDim2.new(0, 10, 0, 10)
+Frame.BackgroundColor3 = Color3.fromRGB(18, 25, 41)
+Frame.BackgroundTransparency = 0.05
+Frame.BorderSizePixel = 0
+Frame.Active = true
+Frame.Draggable = true
+Frame.Parent = ScreenGui
+
+local FrameCorner = Instance.new("UICorner")
+FrameCorner.CornerRadius = UDim.new(0, 18)
+FrameCorner.Parent = Frame
+
+-- Title
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, 0, 0, 34)
+Title.BackgroundColor3 = Color3.fromRGB(10, 90, 180)
+Title.Text = "Utility GUI"
+Title.TextColor3 = Color3.new(1,1,1)
+Title.TextStrokeTransparency = 0.5
+Title.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+Title.Font = Enum.Font.GothamBold
+Title.TextSize = 16
+Title.Parent = Frame
+
+local TitleCorner = Instance.new("UICorner")
+TitleCorner.CornerRadius = UDim.new(0, 14)
+TitleCorner.Parent = Title
+
+local function createButton(text, posY)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(0, 200, 0, 45)
+    btn.Position = UDim2.new(0, 10, 0, posY)
+    btn.Text = text
+    btn.BackgroundColor3 = Color3.fromRGB(45, 105, 185)
+    btn.TextColor3 = Color3.new(1,1,1)
+    btn.TextStrokeTransparency = 0.65
+    btn.Font = Enum.Font.GothamSemibold
+    btn.TextSize = 14
+    btn.Parent = Frame
+
+    local btnCorner = Instance.new("UICorner")
+    btnCorner.CornerRadius = UDim.new(0, 12)
+    btnCorner.Parent = btn
+
+    local btnStroke = Instance.new("UIStroke")
+    btnStroke.Color = Color3.fromRGB(115, 175, 255)
+    btnStroke.Transparency = 0.7
+    btnStroke.Parent = btn
+    return btn
+end
+
+local FlyButton = createButton("Fly: OFF", 40)
+local NoclipButton = createButton("Noclip: OFF", 95)
+local InvisibleButton = createButton("Invisible: OFF", 150)
+local ESPButton = createButton("ESP: ON", 205)
+local GhostButton = createButton("Ghost: OFF", 260)
+
+-- Player List
+local PlayerTitle = Instance.new("TextLabel")
+PlayerTitle.Size = UDim2.new(0, 200, 0, 30)
+PlayerTitle.Position = UDim2.new(0, 10, 0, 320)
+PlayerTitle.BackgroundTransparency = 1
+PlayerTitle.Text = "Players"
+PlayerTitle.TextColor3 = Color3.fromRGB(200, 220, 255)
+PlayerTitle.Font = Enum.Font.GothamBold
+PlayerTitle.TextSize = 15
+PlayerTitle.Parent = Frame
+
+local PlayerList = Instance.new("ScrollingFrame")
+PlayerList.Size = UDim2.new(0, 200, 0, 260)
+PlayerList.Position = UDim2.new(0, 10, 0, 355)
+PlayerList.CanvasSize = UDim2.new(0,0,0,0)
+PlayerList.ScrollBarThickness = 6
+PlayerList.BackgroundColor3 = Color3.fromRGB(14, 20, 35)
+PlayerList.BorderSizePixel = 0
+PlayerList.Parent = Frame
+
+local PlayerListCorner = Instance.new("UICorner")
+PlayerListCorner.CornerRadius = UDim.new(0, 14)
+PlayerListCorner.Parent = PlayerList
+
+local UIListLayout = Instance.new("UIListLayout")
+UIListLayout.Padding = UDim.new(0,8)
+UIListLayout.Parent = PlayerList
+
+-- ================= FLY =================
+local function startFly()
+    if flying then return end
+    flying = true
+    FlyButton.Text = "Fly: ON"
+    FlyButton.BackgroundColor3 = Color3.fromRGB(50,220,50)
+
+    local bv = Instance.new("BodyVelocity")
+    bv.Name = "FlyVelocity"
+    bv.MaxForce = Vector3.new(1e5,1e5,1e5)
+    bv.Velocity = Vector3.zero
+    bv.Parent = rootPart
+
+    local bg = Instance.new("BodyGyro")
+    bg.Name = "FlyGyro"
+    bg.MaxTorque = Vector3.new(1e5,1e5,1e5)
+    bg.P = 12500
+    bg.Parent = rootPart
+
+    flyConnection = RunService.Heartbeat:Connect(function()
+        if not flying then return end
+        local dir = Vector3.zero
+        if UserInputService:IsKeyDown(Enum.KeyCode.W) then dir += rootPart.CFrame.LookVector end
+        if UserInputService:IsKeyDown(Enum.KeyCode.S) then dir -= rootPart.CFrame.LookVector end
+        if UserInputService:IsKeyDown(Enum.KeyCode.A) then dir -= rootPart.CFrame.RightVector end
+        if UserInputService:IsKeyDown(Enum.KeyCode.D) then dir += rootPart.CFrame.RightVector end
+        if UserInputService:IsKeyDown(Enum.KeyCode.Space) then dir += Vector3.new(0,1,0) end
+        if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then dir -= Vector3.new(0,1,0) end
+
+        if dir.Magnitude > 0 then
+            bv.Velocity = dir.Unit * speed
+        else
+            bv.Velocity = Vector3.zero
+        end
+        bg.CFrame = rootPart.CFrame
+    end)
+end
+
+local function stopFly()
+    flying = false
+    FlyButton.Text = "Fly: OFF"
+    FlyButton.BackgroundColor3 = Color3.fromRGB(220,50,50)
+    if flyConnection then flyConnection:Disconnect() end
+    if rootPart:FindFirstChild("FlyVelocity") then rootPart.FlyVelocity:Destroy() end
+    if rootPart:FindFirstChild("FlyGyro") then rootPart.FlyGyro:Destroy() end
+end
+
+-- ================= NOCLIP =================
+local function startNoclip()
+    noclip = true
+    NoclipButton.Text = "Noclip: ON"
+    NoclipButton.BackgroundColor3 = Color3.fromRGB(50,220,50)
+    noclipConnection = RunService.Stepped:Connect(function()
+        if not noclip then return end
+        for _, part in pairs(character:GetDescendants()) do
+            if part:IsA("BasePart") then
+                part.CanCollide = false
+            end
+        end
+    end)
+end
+
+local function stopNoclip()
+    noclip = false
+    NoclipButton.Text = "Noclip: OFF"
+    NoclipButton.BackgroundColor3 = Color3.fromRGB(220,50,50)
+    if noclipConnection then noclipConnection:Disconnect() end
+    for _, part in pairs(character:GetDescendants()) do
+        if part:IsA("BasePart") then
+            part.CanCollide = true
+        end
+    end
+end
+
+-- ================= GHOST =================
+local function setGhost(state)
+    ghost = state
+    GhostButton.Text = "Ghost: " .. (state and "ON" or "OFF")
+    GhostButton.BackgroundColor3 = state and Color3.fromRGB(50,220,50) or Color3.fromRGB(220,50,50)
+    for _, part in pairs(character:GetDescendants()) do
+        if part:IsA("BasePart") then
+            part.CanCollide = not state
+            part.CanTouch = not state
+            part.CanQuery = not state
+        end
+    end
+end
+
+-- ================= INVISIBLE =================
+local function setInvisible(state)
+    invisible = state
+    InvisibleButton.Text = "Invisible: " .. (state and "ON" or "OFF")
+    InvisibleButton.BackgroundColor3 = state and Color3.fromRGB(50,220,50) or Color3.fromRGB(220,50,50)
+    for _, obj in pairs(character:GetDescendants()) do
+        if obj:IsA("BasePart") then
+            if obj.Name ~= "HumanoidRootPart" then
+                obj.Transparency = state and 1 or 0
+            end
+        elseif obj:IsA("Decal") then
+            obj.Transparency = state and 1 or 0
+        elseif obj:IsA("Accessory") then
+            local handle = obj:FindFirstChild("Handle")
+            if handle then handle.Transparency = state and 1 or 0 end
+        end
+    end
+end
+
+-- ================= ESP =================
+local function createESP(plr)
+    if plr == player then return end
+    local function setup(char)
+        local head = char:WaitForChild("Head")
+        if head:FindFirstChild("PlayerESP") then return end
+
+        local billboard = Instance.new("BillboardGui")
+        billboard.Name = "PlayerESP"
+        billboard.Adornee = head
+        billboard.Size = UDim2.new(0,200,0,50)
+        billboard.StudsOffset = Vector3.new(0,3,0)
+        billboard.AlwaysOnTop = true
+        billboard.MaxDistance = math.huge
+        billboard.Enabled = espEnabled
+        billboard.Parent = head
+
+        local text = Instance.new("TextLabel")
+        text.Size = UDim2.new(1,0,1,0)
+        text.BackgroundTransparency = 1
+        text.Text = plr.Name
+        text.TextColor3 = Color3.fromRGB(255,0,0)
+        text.TextStrokeTransparency = 0
+        text.TextScaled = true
+        text.Font = Enum.Font.GothamBold
+        text.Parent = billboard
+
+        local highlight = Instance.new("Highlight")
+        highlight.FillTransparency = 1
+        highlight.OutlineColor = Color3.fromRGB(255,0,0)
+        highlight.Enabled = espEnabled
+        highlight.Parent = char
+    end
+
+    if plr.Character then setup(plr.Character) end
+    plr.CharacterAdded:Connect(setup)
+end
+
+for _, plr in pairs(Players:GetPlayers()) do createESP(plr) end
+Players.PlayerAdded:Connect(createESP)
+
+local function toggleESP()
+    espEnabled = not espEnabled
+    ESPButton.Text = "ESP: " .. (espEnabled and "ON" or "OFF")
+    ESPButton.BackgroundColor3 = espEnabled and Color3.fromRGB(50,220,50) or Color3.fromRGB(220,50,50)
+
+    for _, plr in pairs(Players:GetPlayers()) do
+        if plr.Character then
+            local head = plr.Character:FindFirstChild("Head")
+            if head and head:FindFirstChild("PlayerESP") then
+                head.PlayerESP.Enabled = espEnabled
+            end
+            local hl = plr.Character:FindFirstChildOfClass("Highlight")
+            if hl then hl.Enabled = espEnabled end
+        end
+    end
+end
+
+-- ================= TELEPORT =================
+local function teleportToPlayer(target)
+    if target and target.Character and target.Character:FindFirstChild("HumanoidRootPart") then
+        rootPart.CFrame = target.Character.HumanoidRootPart.CFrame + Vector3.new(0,3,0)
+    end
+end
+
+-- ================= PLAYER LIST =================
+local function refreshPlayerList()
+    for _, child in pairs(PlayerList:GetChildren()) do
+        if child:IsA("TextButton") then child:Destroy() end
+    end
+    for _, plr in pairs(Players:GetPlayers()) do
+        if plr ~= player then
+            local btn = Instance.new("TextButton")
+            btn.Size = UDim2.new(1,-5,0,35)
+            btn.Text = plr.Name
+            btn.BackgroundColor3 = Color3.fromRGB(60,60,60)
+            btn.TextColor3 = Color3.new(1,1,1)
+            btn.Font = Enum.Font.Gotham
+            btn.TextSize = 14
+            btn.Parent = PlayerList
+            btn.MouseButton1Click:Connect(function()
+                teleportToPlayer(plr)
+            end)
+        end
+    end
+    PlayerList.CanvasSize = UDim2.new(0,0,0,UIListLayout.AbsoluteContentSize.Y + 10)
+end
+
+refreshPlayerList()
+Players.PlayerAdded:Connect(refreshPlayerList)
+Players.PlayerRemoving:Connect(refreshPlayerList)
+
+-- ================= BUTTON CONNECTIONS (เฉพาะคลิกปุ่ม) =================
+FlyButton.MouseButton1Click:Connect(function()
+    if flying then stopFly() else startFly() end
+end)
+
+NoclipButton.MouseButton1Click:Connect(function()
+    if noclip then stopNoclip() else startNoclip() end
+end)
+
+InvisibleButton.MouseButton1Click:Connect(function()
+    setInvisible(not invisible)
+end)
+
+ESPButton.MouseButton1Click:Connect(function()
+    toggleESP()
+end)
+
+GhostButton.MouseButton1Click:Connect(function()
+    setGhost(not ghost)
+end)
+
+-- ================= RESPAWN =================
+player.CharacterAdded:Connect(function(newChar)
+    stopFly()
+    stopNoclip()
+    invisible = false
+    ghost = false
+    character = newChar
+    rootPart = newChar:WaitForChild("HumanoidRootPart")
+    humanoid = newChar:WaitForChild("Humanoid")
+end)
+
+print("✅ Utility GUI Loaded! (คลิกปุ่มเท่านั้น)")
